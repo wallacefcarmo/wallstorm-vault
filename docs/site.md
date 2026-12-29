@@ -66,7 +66,7 @@ npm run sync
 npm run site
 ```
 
-Veja `../meu-site/content`. Quando estiver bom, rode `npm run site:push` ou ligue `publicar: true` para enviar a cada sync.
+Veja `../../meu-site/content` (caminho a partir de `sync/`). Quando estiver bom, rode `npm run site:push` ou ligue `publicar: true` para enviar a cada sync.
 
 O push só acontece se `site.dir` for um repositório Git próprio. Uma pasta dentro do repositório do WallStorm Vault é recusada.
 

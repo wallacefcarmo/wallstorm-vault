@@ -48,16 +48,19 @@ Confira com `sf org list`.
 `sf org login web` precisa abrir um navegador. Num servidor sem tela ele falha com `Unable to open the browser`. Faça assim:
 
 1. No seu computador, entre na org com `sf org login web -a MinhaOrg`.
-2. Ainda no seu computador, mostre a URL de autorização: `sf org auth show-sfdx-auth-url -o MinhaOrg`.
-3. No servidor (Linux ou macOS), rode as três linhas abaixo. Na primeira, cole a URL e tecle Enter. Ela não aparece na tela.
+2. Ainda no seu computador, mostre a URL de autorização com o comando abaixo. Copie **só o valor de `sfdxAuthUrl`**, sem as aspas. Não use a saída sem `--json`: a tabela quebra a URL em várias linhas. Numa versão antiga do `sf`, use `sf org display -o MinhaOrg --verbose --json`.
 
 ```bash
-read -rs SFDX_URL
-echo "$SFDX_URL" | sf org login sfdx-url --sfdx-url-stdin - --alias MinhaOrg
-unset SFDX_URL
+sf org auth show-sfdx-auth-url -o MinhaOrg --json
 ```
 
-> A URL de autorização vale como senha da org. Não salve em arquivo do repositório, chat ou ticket.
+3. No servidor (Linux ou macOS), rode a linha abaixo, cole a URL e tecle Enter. Ela não aparece na tela.
+
+```bash
+read -rs SFDX_URL; echo "$SFDX_URL" | sf org login sfdx-url --sfdx-url-stdin - --alias MinhaOrg; unset SFDX_URL
+```
+
+> A URL de autorização vale como senha da org. Não salve em arquivo do repositório, chat ou ticket. Se ela vazar ou o servidor for comprometido, revogue o acesso do Salesforce CLI no Setup da org.
 
 ## 4. Configurar
 
@@ -117,9 +120,10 @@ Depois ligue `gitCommit: true` no `config.yml`. A cada sync com mudança, entra 
 
 ### Windows
 
-Dentro de `sync/`:
+Entre em `sync/` (o comando vale de `vault/` ou da própria `sync/`):
 
 ```bash
+cd ../sync
 npm run agendar
 ```
 
@@ -161,6 +165,7 @@ Deploys feitos por outros caminhos (VS Code, outras pessoas, Setup) entram no pr
 | `Config nao encontrado` | Copie `config.example.yml` para `config.yml` na raiz |
 | `Sem login no sf para a org` | Rode de novo o `sf org login web` com o alias do config (ou veja "Servidor sem navegador") |
 | `O sf CLI nao respondeu` | Confira com `sf --version`; o `sf` precisa estar instalado e no PATH |
+| `O sf falhou sem explicar o motivo` | Rode `sf org list` e entre de novo na org |
 | `Unable to open the browser` | Servidor sem tela: veja "Servidor sem navegador" |
 | Retrieve demora ou estoura o tempo | Org grande: tire do `package.xml` os tipos que não usa |
 | `Org existe e nao foi criada pelo WallStorm Vault` | Já existe uma pasta `Org/` no cofre feita à mão. Renomeie essa pasta ou escolha outro cofre |

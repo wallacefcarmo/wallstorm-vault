@@ -386,6 +386,9 @@ caso('falha do sf vira mensagem com o que fazer, sem segredo', () => {
   assert.match(explicarErroSf({ code: 'ENOENT' }, 'X'), /precisa estar instalado/);
   const outro = explicarErroSf(erro('deu ruim\ncom force://a:b:c@exemplo.invalid'), 'X');
   assert.equal(outro, 'Falha no sf: deu ruim com ***');
+  const soltos = explicarErroSf(erro(`a 00D000000000001%21AQEAQ.abc_def b 5Aep861${'x'.repeat(30)} c`), 'X');
+  assert.equal(soltos, 'Falha no sf: a *** b *** c');
+  assert.match(explicarErroSf({ stdout: 'aviso qualquer' }, 'X'), /sem explicar o motivo/);
 });
 
 caso('HTML malicioso em metadado e escapado na nota gerada', () => {

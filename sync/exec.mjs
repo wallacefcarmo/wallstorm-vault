@@ -48,8 +48,11 @@ export const explicarErroSf = (e, org) => {
   if (/No authorization information found/i.test(msg)) {
     return `Sem login no sf para a org "${org}". Rode: sf org login web -a ${org} (sandbox, servidor sem tela: docs/instalacao.md)`;
   }
-  if (!msg) return 'O sf CLI nao respondeu. Ele precisa estar instalado e no PATH. Confira com: sf --version';
-  const limpa = msg.replace(/\s+/g, ' ').replace(/00D[A-Za-z0-9]{12,15}![A-Za-z0-9._]+|force:\/\/\S+/g, '***').trim();
+  if (!msg) {
+    if (e.code === 'ENOENT' || !String(e.stdout ?? '').trim()) return 'O sf CLI nao respondeu. Ele precisa estar instalado e no PATH. Confira com: sf --version';
+    return 'O sf falhou sem explicar o motivo. Confira com: sf org list';
+  }
+  const limpa = msg.replace(/\s+/g, ' ').replace(/00D[A-Za-z0-9]{12,15}(?:!|%21)[A-Za-z0-9._]+|5Aep[A-Za-z0-9._!%]{20,}|force:\/\/\S+/gi, '***').trim();
   return `Falha no sf: ${limpa.slice(0, 300)}`;
 };
 
