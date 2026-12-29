@@ -38,6 +38,21 @@ export const sfSpawnSync = (args, opts = {}) => {
   return spawnSync(c.file, c.args, { ...c.opts, ...opts });
 };
 
+// Traduz a falha do `sf` em uma linha que diz o que fazer (sem despejar a pilha do Node no log).
+export const explicarErroSf = (e, org) => {
+  let msg = '';
+  try {
+    const j = JSON.parse(e.stdout);
+    msg = String(j.message ?? '');
+  } catch {}
+  if (/No authorization information found/i.test(msg)) {
+    return `Sem login no sf para a org "${org}". Rode: sf org login web -a ${org} (sandbox, servidor sem tela: docs/instalacao.md)`;
+  }
+  if (!msg) return 'O sf CLI nao respondeu. Ele precisa estar instalado e no PATH. Confira com: sf --version';
+  const limpa = msg.replace(/\s+/g, ' ').replace(/00D[A-Za-z0-9]{12,15}![A-Za-z0-9._]+|force:\/\/\S+/g, '***').trim();
+  return `Falha no sf: ${limpa.slice(0, 300)}`;
+};
+
 export const sfJson = async (args, opts = {}) => {
   const c = sfCmd(args);
   try {

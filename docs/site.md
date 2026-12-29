@@ -24,6 +24,8 @@ O `sync/site.mjs`:
 
 O conteúdo descreve a sua org. Por isso, ele vai para um repositório **seu e privado**, nunca para este.
 
+Na raiz do repositório do WallStorm Vault (`wallstorm-vault/`):
+
 ```bash
 mkdir ../meu-site
 cp -r site/. ../meu-site/
@@ -31,27 +33,36 @@ cd ../meu-site
 git init
 git add -A
 git commit -m "site"
+cd ../wallstorm-vault
 ```
 
 Crie o repositório privado no GitHub (ou outro Git) e faça o push. Para trazer melhorias do WallStorm Vault depois, copie de novo os arquivos de `site/`.
 
 ### 2. Config
 
+O site é montado a partir do **cofre do time**, então `cofreDestino` é obrigatório. Sem ele, `npm run site` responde `nada a fazer`. Se o time ainda não tem cofre, crie um a partir do exemplo, na raiz do repositório:
+
+```bash
+cp -r cofre-exemplo ../cofre-time
+```
+
 No `config.yml` do WallStorm Vault:
 
 ```yaml
+cofreDestino: ../cofre-time
 site:
   dir: ../meu-site
   titulo: WallStorm Vault
-  pastasCofre: [Ideias, Projetos, Sistemas, Objetos]
+  pastasCofre: [Ideias, Projetos, Sistemas, Objetos, _Agente, Templates]
   notasCofre: ["Início.md", "Mapa de Integrações.md"]
   publicar: false
 ```
 
-Monte e confira o conteúdo:
+Rode um sync (ele leva a pasta `Org/` para o cofre), monte e confira o conteúdo:
 
 ```bash
 cd sync
+npm run sync
 npm run site
 ```
 
@@ -90,9 +101,10 @@ Qualquer lugar que construa um `Dockerfile` e termine HTTPS na frente: Coolify, 
 
 Sem as variáveis de login, o container **não serve o site**: a porta 4180 responde 503.
 
-Teste local do build:
+Teste local do build, na pasta do site:
 
 ```bash
+cd ../../meu-site   # saindo de wallstorm-vault/sync
 docker build -t meu-site .
 docker run --rm -p 4180:4180 meu-site
 ```

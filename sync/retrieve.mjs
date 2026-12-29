@@ -2,7 +2,7 @@
 // Somente leitura na org.
 import fs from 'node:fs';
 import path from 'node:path';
-import { sfSync } from './exec.mjs';
+import { sfSync, explicarErroSf } from './exec.mjs';
 import { semDadoPessoal } from './pessoal.mjs';
 
 import { cfg, STATE, SF_PROJECT, caminho } from './config.mjs';
@@ -15,7 +15,12 @@ const fa = path.join(SFDIR, 'force-app');
 fs.mkdirSync(fa, { recursive: true });
 for (const e of fs.readdirSync(fa)) fs.rmSync(path.join(fa, e), { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 console.log(`Retrieve de ${cfg.org}...`);
-sfSync(['project', 'retrieve', 'start', '-x', caminho(cfg.manifest), '-o', cfg.org, '--wait', '30', '--json'], { cwd: SFDIR });
+try {
+  sfSync(['project', 'retrieve', 'start', '-x', caminho(cfg.manifest), '-o', cfg.org, '--wait', '30', '--json'], { cwd: SFDIR });
+} catch (e) {
+  console.error(explicarErroSf(e, cfg.org));
+  process.exit(1);
+}
 console.log('Retrieve concluido.');
 
 // 2. SetupAuditTrail desde a ultima execucao
