@@ -49,7 +49,7 @@ flowchart LR
 
 ## Início rápido
 
-Requisitos: Node.js 22+, [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli) e Git.
+**Antes de começar:** o [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli) (`sf`) já precisa estar instalado (confira com `sf --version`). Também são necessários Node.js 22+ e Git.
 
 ```bash
 git clone https://github.com/wallacefcarmo/wallstorm-vault.git
@@ -58,14 +58,14 @@ npm ci
 npm test                      # gera notas de exemplo e testa a API MCP sem precisar de org
 sf org login web -a MinhaOrg  # entra na org (use -r https://test.salesforce.com para sandbox)
 cd ..
-cp config.example.yml config.yml
+cp config.example.yml config.yml  # se o alias não for MinhaOrg, troque "org:" no arquivo
 cd sync
 npm run sync
 ```
 
 As notas aparecem em `vault/Org`. Abra a pasta `vault` como cofre no Obsidian, ou aponte `cofreDestino` para o cofre do time.
 
-Passo a passo completo: [docs/instalacao.md](docs/instalacao.md).
+Passo a passo completo, inclusive login em servidor sem navegador: [docs/instalacao.md](docs/instalacao.md).
 
 ## Documentação
 

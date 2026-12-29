@@ -7,6 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { semDadoPessoal } from './pessoal.mjs';
+import { explicarErroSf } from './exec.mjs';
 import { createStdioMcpClient, extractToolJson } from '../site/api/mcp-client.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -376,6 +377,18 @@ caso('notasCofre respeita ignorar() e bloqueia path traversal (../)', () => {
   } finally {
     fs.rmSync(fRest, { force: true });
   }
+});
+
+caso('falha do sf vira mensagem com o que fazer, sem segredo', () => {
+  const erro = (message) => ({ stdout: JSON.stringify({ message }) });
+  const semLogin = explicarErroSf(erro('Parsing --target-org \n\tNo authorization information found for X.'), 'X');
+  assert.match(semLogin, /Sem login no sf para a org "X"\. Rode: sf org login web -a X/);
+  assert.match(explicarErroSf({ code: 'ENOENT' }, 'X'), /precisa estar instalado/);
+  const outro = explicarErroSf(erro('deu ruim\ncom force://a:b:c@exemplo.invalid'), 'X');
+  assert.equal(outro, 'Falha no sf: deu ruim com ***');
+  const soltos = explicarErroSf(erro(`a 00D000000000001%21AQEAQ.abc_def b 5Aep861${'x'.repeat(30)} c`), 'X');
+  assert.equal(soltos, 'Falha no sf: a *** b *** c');
+  assert.match(explicarErroSf({ stdout: 'aviso qualquer' }, 'X'), /sem explicar o motivo/);
 });
 
 caso('HTML malicioso em metadado e escapado na nota gerada', () => {

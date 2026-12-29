@@ -4,10 +4,11 @@ Do zero ao primeiro sync. Leva uns 15 minutos. O primeiro retrieve demora mais n
 
 ## 1. Requisitos
 
+**Antes de começar:** o Salesforce CLI (`sf`) já precisa estar instalado. Confira com `sf --version`. Este guia não cobre a instalação dele.
+
 | Ferramenta | Versão | Como instalar |
 |---|---|---|
 | Node.js | 22 ou mais novo | https://nodejs.org |
-| Salesforce CLI (`sf`) | atual | `npm install -g @salesforce/cli` |
 | Git | qualquer | https://git-scm.com |
 | Obsidian | opcional | https://obsidian.md |
 
@@ -24,7 +25,7 @@ npm ci
 npm test
 ```
 
-O teste gera notas a partir de metadados fictícios (`exemplo/`), sem org. Se terminar com `28 casos ok`, o ambiente está pronto.
+O teste gera notas a partir de metadados fictícios (`exemplo/`), sem org. Se terminar com uma linha `... casos ok`, sem erro, o ambiente está pronto.
 
 ## 3. Entrar na org
 
@@ -42,15 +43,35 @@ sf org login web -a MinhaSandbox -r https://test.salesforce.com
 
 Confira com `sf org list`.
 
-## 4. Configurar
+### Servidor sem navegador
 
-Na raiz do repositório:
+`sf org login web` precisa abrir um navegador. Num servidor sem tela ele falha com `Unable to open the browser`. Faça assim:
+
+1. No seu computador, entre na org com `sf org login web -a MinhaOrg`.
+2. Ainda no seu computador, mostre a URL de autorização com o comando abaixo. Copie **só o valor de `sfdxAuthUrl`**, sem as aspas. Não use a saída sem `--json`: a tabela quebra a URL em várias linhas. Numa versão antiga do `sf`, use `sf org display -o MinhaOrg --verbose --json`.
 
 ```bash
+sf org auth show-sfdx-auth-url -o MinhaOrg --json
+```
+
+3. No servidor (Linux ou macOS), rode a linha abaixo, cole a URL e tecle Enter. Ela não aparece na tela.
+
+```bash
+read -rs SFDX_URL; echo "$SFDX_URL" | sf org login sfdx-url --sfdx-url-stdin - --alias MinhaOrg; unset SFDX_URL
+```
+
+> A URL de autorização vale como senha da org. Não salve em arquivo do repositório, chat ou ticket. Se ela vazar ou o servidor for comprometido, revogue o acesso do Salesforce CLI no Setup da org.
+
+## 4. Configurar
+
+Volte para a raiz do repositório (`wallstorm-vault/`) e copie o exemplo:
+
+```bash
+cd ..
 cp config.example.yml config.yml
 ```
 
-O mínimo é trocar `org` pelo seu alias. O resto já vem com valores que funcionam. Todas as chaves estão em [configuracao.md](configuracao.md).
+Troque `org` pelo seu alias e ajuste `orgDescricao`, que vem como `produção` e aparece no topo de cada nota (numa sandbox, escreva `sandbox`). O resto já vem com valores que funcionam. Todas as chaves estão em [configuracao.md](configuracao.md).
 
 O `config.yml` fica fora do Git: cada pessoa ou máquina tem o seu.
 
@@ -59,6 +80,8 @@ O `config.yml` fica fora do Git: cada pessoa ou máquina tem o seu.
 `salesforce/manifest/package.xml` diz o que o retrieve traz: todos os objetos customizados, os objetos padrão mais comuns, flows, Apex, LWC, Aura, permission sets, páginas e mais. Para incluir outro objeto padrão (ex.: `WorkOrder`), acrescente um `<members>` na lista de `CustomObject`.
 
 ## 5. Primeiro sync
+
+Na raiz do repositório:
 
 ```bash
 cd sync
@@ -84,8 +107,10 @@ Duas opções:
 
 O Git deste repositório ignora `vault/`, porque as notas descrevem a sua org. Para ter o histórico, transforme `vault/` num repositório **próprio e privado**:
 
+Depois do passo 5 você está em `sync/`:
+
 ```bash
-cd vault
+cd ../vault
 git init
 ```
 
@@ -95,7 +120,10 @@ Depois ligue `gitCommit: true` no `config.yml`. A cada sync com mudança, entra 
 
 ### Windows
 
+Entre em `sync/` (o comando vale de `vault/` ou da própria `sync/`):
+
 ```bash
+cd ../sync
 npm run agendar
 ```
 
@@ -135,7 +163,10 @@ Deploys feitos por outros caminhos (VS Code, outras pessoas, Setup) entram no pr
 | Sintoma | O que fazer |
 |---|---|
 | `Config nao encontrado` | Copie `config.example.yml` para `config.yml` na raiz |
-| `No authorization information found` | Rode de novo o `sf org login web` com o alias do config |
+| `Sem login no sf para a org` | Rode de novo o `sf org login web` com o alias do config (ou veja "Servidor sem navegador") |
+| `O sf CLI nao respondeu` | Confira com `sf --version`; o `sf` precisa estar instalado e no PATH |
+| `O sf falhou sem explicar o motivo` | Rode `sf org list` e entre de novo na org |
+| `Unable to open the browser` | Servidor sem tela: veja "Servidor sem navegador" |
 | Retrieve demora ou estoura o tempo | Org grande: tire do `package.xml` os tipos que não usa |
 | `Org existe e nao foi criada pelo WallStorm Vault` | Já existe uma pasta `Org/` no cofre feita à mão. Renomeie essa pasta ou escolha outro cofre |
 | Objeto padrão sem nota | Acrescente o objeto no `package.xml` |
