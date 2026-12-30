@@ -301,6 +301,42 @@ caso('generate com saude.json gera Org/Saúde da Org.md, secao no objeto e Org/A
   assert.match(ler('vault/Org/Acesso (restrito).md'), /Modify All Data/);
 });
 
+caso('exportar-saude grava CSV e JSON sem dados de acesso', () => {
+  rodar('exportar-saude.mjs');
+  const pasta = 'estado/export';
+  const campos = ler(`${pasta}/saude-campos.csv`);
+  assert.ok(campos.startsWith('\uFEFFobjeto;campo;tipo;registros;preenchidos;pct;criado;medicao\r\n'));
+  assert.match(campos, /Opportunity;Desconto__c;percent;4200;10;0,2;2024-02-01;medido/);
+  assert.match(ler(`${pasta}/saude-limites.csv`), /org;Armazenamento de dados \(MB\);4500;10000;45/);
+  assert.match(ler(`${pasta}/saude-classes.csv`), /InvoiceService;60;sim;400;20;2;90,9/);
+  assert.equal(JSON.parse(ler(`${pasta}/saude-exportada.json`)).acesso, undefined);
+  assert.ok(!fs.readdirSync(path.join(T, pasta)).some((f) => f.includes('(restrito)')));
+});
+caso('exportar-saude --com-acesso gera arquivos restritos e a exportacao seguinte os remove', () => {
+  const pasta = path.join(T, 'export-acesso');
+  rodar('exportar-saude.mjs', `--pasta=${pasta}`, '--com-acesso', '--separador=,');
+  assert.match(ler('export-acesso/saude-acesso-permissoes (restrito).csv'), /ModifyAllData,2,System Administrator,perfil,,2/);
+  assert.ok(JSON.parse(ler('export-acesso/saude-exportada (restrito).json')).acesso);
+  assert.equal(JSON.parse(ler('export-acesso/saude-exportada.json')).acesso, undefined);
+  rodar('exportar-saude.mjs', `--pasta=${pasta}`);
+  assert.ok(!fs.readdirSync(pasta).some((f) => f.includes('(restrito)')));
+});
+caso('exportar-saude neutraliza formula, escapa separador e recusa opcao ou medicao ausente', () => {
+  fs.mkdirSync(path.join(T, 'estado-csv'), { recursive: true });
+  fs.writeFileSync(path.join(T, 'config-csv.yml'), 'org: Exemplo\nestado: .teste/estado-csv\n');
+  const semMedicao = rodarComConfig('.teste/config-csv.yml', 'exportar-saude.mjs');
+  assert.equal(semMedicao.status, 1);
+  assert.match(semMedicao.stderr, /npm run saude/);
+  fs.writeFileSync(
+    path.join(T, 'estado-csv', 'saude.json'),
+    JSON.stringify({ org: 'X', geradoEm: '2026-01-15', erros: { agendados: [{ nome: '=HYPERLINK("x";1)', tipo: '@cmd', estado: 'a;b', proxima: '-1+1', anterior: '' }] } }),
+  );
+  const r = rodarComConfig('.teste/config-csv.yml', 'exportar-saude.mjs');
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(ler('estado-csv/export/saude-jobs-agendados.csv').includes(`"'=HYPERLINK(""x"";1)";'@cmd;"a;b";'-1+1;`));
+  assert.equal(rodarRaw('exportar-saude.mjs', '--separador=|').status, 1);
+});
+
 rodar('publish.mjs');
 rodar('site.mjs');
 caso('site.mjs publica Uso e Saúde mas NAO copia Acesso (restrito).md para site/content/', () => {
