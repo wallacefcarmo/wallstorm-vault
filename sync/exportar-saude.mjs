@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { STATE } from './config.mjs';
+import { cfg, caminho, ROOT, STATE } from './config.mjs';
 
 const falha = (msg) => {
   console.error(msg);
@@ -22,29 +22,52 @@ for (const a of process.argv.slice(2)) {
   else falha(`Opcao invalida: ${a}\nUso: node exportar-saude.mjs [--pasta=destino] [--separador=;|,] [--com-acesso]`);
 }
 
+// Dado da org nunca em pasta que vai para o git: dentro do repositorio da ferramenta (fora do estado, ignorado) ou do site.
+const real = (p) => {
+  if (fs.existsSync(p)) return fs.realpathSync.native(p);
+  const pai = path.dirname(p);
+  return pai === p ? p : path.join(real(pai), path.basename(p));
+};
+const dentro = (base, alvo) => {
+  const r = path.relative(real(base), real(alvo));
+  return r !== '..' && !r.startsWith(`..${path.sep}`) && !path.isAbsolute(r);
+};
+const versionadas = [ROOT, ...(cfg.site?.dir ? [caminho(cfg.site.dir)] : [])];
+if (!dentro(STATE, pasta) && versionadas.some((base) => dentro(base, pasta)))
+  falha(`${pasta} fica dentro do repositorio da ferramenta ou do site: os dados da org poderiam ser versionados.\nUse uma pasta fora deles, ou deixe o padrao (${path.join(STATE, 'export')}).`);
+
 const origem = path.join(STATE, 'saude.json');
 if (!fs.existsSync(origem)) falha(`Sem medicao em ${origem}: rode "npm run saude" antes.`);
 const saude = JSON.parse(fs.readFileSync(origem, 'utf8'));
 
-// Texto que comeca com = + - @ (ou tab/CR) viraria formula na planilha: ganha um apostrofo na frente.
+// Texto com = + - @ (ou tab/CR) no comeco viraria formula na planilha: ganha um apostrofo na frente. O mesmo vale depois
+// de ; , tab ou quebra de linha, que abrem celula nova se o arquivo for lido com outro separador.
 const celula = (v) => {
   if (v == null) return '';
   let t;
   if (typeof v === 'boolean') t = v ? 'sim' : 'não';
   else if (typeof v === 'number') t = sep === ';' ? String(v).replace('.', ',') : String(v);
-  else t = /^[=+\-@\t\r]/.test(String(v)) ? `'${v}` : String(v);
-  return t.includes(sep) || /["\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  else t = String(v).replace(/(^|[;,\t\r\n]"*)(?=[=+\-@\t\r])/g, "$1'");
+  const aspas = typeof v === 'number' ? t.includes(sep) : /[;,\t"\r\n]/.test(t);
+  return aspas ? `"${t.replace(/"/g, '""')}"` : t;
 };
 const pct = (parte, total) => (total > 0 && parte != null ? Math.round((parte / total) * 1000) / 10 : null);
 const cobertura = (x) => pct(x.cobertas, (x.cobertas ?? 0) + (x.descobertas ?? 0));
 
+// apaga antes e cria com 'wx': arquivo novo com permissao 600, sem seguir link simbolico que ja esteja ali
 const gravar = (nome, dados) => {
   const arq = path.join(pasta, nome);
-  fs.writeFileSync(arq, dados, { mode: 0o600 });
+  fs.rmSync(arq, { force: true });
+  fs.writeFileSync(arq, dados, { mode: 0o600, flag: 'wx' });
   return nome;
 };
 const csv = (nome, colunas, linhas) => gravar(nome, '\uFEFF' + [colunas, ...linhas].map((l) => l.map(celula).join(sep)).join('\r\n') + '\r\n');
 
+// as mensagens de erro do sf podem trazer usuario, URL da org ou Id: nao saem na exportacao
+for (const v of Object.values(saude.objetos ?? {})) {
+  if (v.erro) v.erro = 'erro na medição';
+  for (const c of Object.keys(v.erros ?? {})) v.erros[c] = 'erro na contagem';
+}
 const objetos = Object.entries(saude.objetos ?? {});
 const aut = saude.automacao ?? {};
 
@@ -52,8 +75,10 @@ const limites = [
   ...Object.values(saude.limites ?? {}).map((l) => ['org', l.rotulo, l.usado, l.max, pct(l.usado, l.max)]),
   ...objetos.flatMap(([o, v]) => Object.entries(v.limites ?? {}).map(([tipo, l]) => [o, tipo, l.usado, l.max, pct(l.usado, l.max)])),
 ];
+const semMedicao = (v) => (v.existe === false ? 'não existe na org' : v.erro);
 const campos = objetos.flatMap(([o, v]) => [
-  ...Object.entries(v.campos ?? {}).map(([c, m]) => [o, c, m.tipo, v.total, m.preenchidos, pct(m.preenchidos, v.total), m.criado, 'medido']),
+  ...(semMedicao(v) ? [[o, null, null, null, null, null, null, semMedicao(v)]] : []),
+  ...Object.entries(v.campos ?? {}).map(([c, m]) => [o, c, m.tipo, v.total, m.preenchidos, pct(m.preenchidos, v.total), m.criado, m.caixa ? 'medido (marcados)' : 'medido']),
   ...(v.naoMedidos ?? []).map((n) => [o, n.campo, null, v.total, null, null, null, `não medido: ${n.motivo}`]),
   ...Object.keys(v.erros ?? {}).map((c) => [o, c, null, v.total, null, null, null, 'erro na contagem']),
 ]);
@@ -87,9 +112,10 @@ if (comAcesso && acesso) {
   const [licencas, perfis, permsets, permissoes, modificarTudo] = RESTRITOS;
   feitos.push(
     gravar(JSON_RESTRITO, JSON.stringify(saude, null, 2) + '\n'),
-    csv(licencas, ['tipo', 'licenca', 'total', 'usadas'], [
-      ...(acesso.licencas ?? []).map((l) => ['usuário', l.nome, l.total, l.usadas]),
-      ...(acesso.licencasPs ?? []).map((l) => ['permission set', l.nome, l.total, l.usadas]),
+    csv(licencas, ['tipo', 'licenca', 'total', 'usadas', 'usuarios_ativos', 'sem_login_90d'], [
+      ...(acesso.licencas ?? []).map((l) => ['usuário', l.nome, l.total, l.usadas, null, null]),
+      ...(acesso.licencasPs ?? []).map((l) => ['permission set', l.nome, l.total, l.usadas, null, null]),
+      ...Object.entries(acesso.porLicenca ?? {}).map(([nome, u]) => ['atividade', nome, null, null, u.ativos, u.semLogin]),
     ]),
     csv(perfis, ['perfil', 'licenca', 'customizado', 'usuarios_ativos'],
       (acesso.perfis ?? []).map((p) => [p.nome, p.licenca, p.customizado, p.ativos])),
