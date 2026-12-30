@@ -75,7 +75,8 @@ const config: QuartzConfig = {
       Plugin.CrawlLinks({ markdownLinkResolution: "shortest" }),
       TituloDoCorpo(),
       Plugin.Description(),
-      Plugin.Latex({ renderEngine: "katex" }),
+      // sem Plugin.Latex: formulas do Salesforce usam "$" ($User, $Record) e virariam matematica;
+      // o KaTeX ainda viria de CDN, que a CSP bloqueia.
     ],
     filters: [Plugin.RemoveDrafts()],
     emitters: [

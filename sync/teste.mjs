@@ -586,6 +586,7 @@ caso('mermaid.mjs: tira o CDN do Quartz; idempotente; falha se o trecho mudar', 
   fs.writeFileSync(inline, 'await import("outra-coisa")\n');
   assert.notEqual(roda().status, 0);
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'site/nginx.conf'), 'utf8'), /cdnjs/);
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'site/quartz.config.ts'), 'utf8'), /Plugin\.Latex\(/);
 });
 
 // ---------- testes do servidor MCP e micro-backend HTTP de acoes ao vivo ----------
