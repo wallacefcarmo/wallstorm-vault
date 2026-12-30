@@ -22,6 +22,23 @@ trocar(
   (txt) => txt.includes('/static/mermaid/'),
 );
 
+// XSS: o Quartz devolvia o texto do diagrama como HTML (node.innerHTML), e um <img onerror> escrito
+// numa nota ou num rotulo de Flow rodava ao abrir a pagina. textContent mantem o texto como texto.
+trocar(
+  'quartz/components/scripts/mermaid.inline.ts',
+  /node\.innerHTML = oldText/,
+  'node.textContent = oldText',
+  (txt) => txt.includes('node.textContent = oldText'),
+);
+
+// "loose" deixava "click" no diagrama chamar javascript. "strict" desliga cliques e HTML nos rotulos.
+trocar(
+  'quartz/components/scripts/mermaid.inline.ts',
+  /securityLevel: "loose"/,
+  'securityLevel: "strict"',
+  (txt) => txt.includes('securityLevel: "strict"'),
+);
+
 // Sem o CDN, o navegador tambem nao precisa abrir conexao com ele em toda pagina.
 trocar(
   'quartz/components/Head.tsx',
