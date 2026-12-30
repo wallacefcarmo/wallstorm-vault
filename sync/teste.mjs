@@ -571,6 +571,23 @@ caso('slug.mjs: sluggify em minusculas, sem acento e um hifen; idempotente', () 
   assert.equal((fs.readFileSync(path.join(q, 'quartz/plugins/emitters/folderPage.tsx'), 'utf8').match(/function nomeDaPasta/g) ?? []).length, 1);
 });
 
+caso('mermaid.mjs: tira o CDN do Quartz; idempotente; falha se o trecho mudar', () => {
+  const q = path.join(T, 'quartz-mermaid');
+  const inline = path.join(q, 'quartz/components/scripts/mermaid.inline.ts');
+  const head = path.join(q, 'quartz/components/Head.tsx');
+  fs.mkdirSync(path.dirname(inline), { recursive: true });
+  fs.writeFileSync(inline, 'await import(\n    // @ts-ignore\n    "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs"\n  )\n');
+  fs.writeFileSync(head, '<head>\n        <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossOrigin="anonymous" />\n</head>\n');
+  const roda = () => spawnSync(process.execPath, [path.join(ROOT, 'site/mermaid.mjs'), q], { encoding: 'utf8' });
+  assert.equal(roda().status, 0);
+  assert.equal(roda().status, 0);
+  assert.match(fs.readFileSync(inline, 'utf8'), /new URL\("\/static\/mermaid\/mermaid\.esm\.min\.mjs", location\.origin\)\.href/);
+  assert.equal(fs.readFileSync(head, 'utf8'), '<head>\n</head>\n');
+  fs.writeFileSync(inline, 'await import("outra-coisa")\n');
+  assert.notEqual(roda().status, 0);
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'site/nginx.conf'), 'utf8'), /cdnjs/);
+});
+
 // ---------- testes do servidor MCP e micro-backend HTTP de acoes ao vivo ----------
 const casoAsync = async (nome, fn) => {
   await fn();
