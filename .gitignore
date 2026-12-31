@@ -8,6 +8,9 @@ site/content/
 sync/.state/
 .teste/
 
+# Exportacoes e notas restritas
+*(restrito)*
+
 # Credenciais do sf CLI
 .sf/
 .sfdx/

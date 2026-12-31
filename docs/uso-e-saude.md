@@ -37,6 +37,17 @@ Campo "sem dado" = menos de `limitePreenchimentoPct` preenchido e criado há mai
 
 O mapa de quem dá cada permissão forte vai para `Org/Acesso (restrito).md`. Essa nota fica só no cofre e nunca vai para o site.
 
+### Exportar em CSV e JSON
+
+`npm run saude:exportar` grava a última medição em `sync/.state/export/`. Não consulta a org de novo.
+
+- CSV: limites, campos, flows, triggers, Workflow Rules, classes, jobs com falha e jobs agendados.
+- JSON: `saude-exportada.json`, com a medição (sem os dados de acesso).
+- Outra pasta: `npm run saude:exportar -- --pasta=../../relatorio-saude` (rodando em `sync/`). Pastas dentro deste repositório ou do site são recusadas, para os dados não irem para o git.
+- Em caixa de seleção, `preenchidos` é o número de registros marcados.
+- Os CSV usam `;` e decimal com vírgula (Excel em português). Para `,` e ponto: `--separador=,`.
+- Os dados de acesso (licenças, perfis, permissões) ficam de fora. Para incluir: `--com-acesso`. Os arquivos com "(restrito)" no nome não devem ser compartilhados nem versionados.
+
 ## Permissões necessárias
 
 O usuário do `sf` precisa ler os objetos medidos e, para a saúde, "View Setup and Configuration" e acesso à Tooling API. Sem acesso a um objeto, ele só fica sem número. A medição não falha por isso.

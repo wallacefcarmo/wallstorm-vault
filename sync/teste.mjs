@@ -1,6 +1,7 @@
 // Teste de ponta a ponta sem org: gera as notas a partir de exemplo/ (metadados ficticios), publica no
 // cofre de exemplo e monta o site. Tudo em .teste/ (fora do Git). Uso: npm test
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -299,6 +300,72 @@ caso('generate com saude.json gera Org/Saúde da Org.md, secao no objeto e Org/A
   assert.match(ler('vault/Org/Objetos/Opportunity (org).md'), /## Saúde dos campos/);
   assert.ok(existe('vault/Org/Acesso (restrito).md'), 'falta Org/Acesso (restrito).md');
   assert.match(ler('vault/Org/Acesso (restrito).md'), /Modify All Data/);
+});
+
+caso('exportar-saude grava CSV e JSON sem dados de acesso', () => {
+  rodar('exportar-saude.mjs');
+  const pasta = 'estado/export';
+  const campos = ler(`${pasta}/saude-campos.csv`);
+  assert.ok(campos.startsWith('\uFEFFobjeto;campo;tipo;registros;preenchidos;pct;criado;medicao\r\n'));
+  assert.match(campos, /Opportunity;Desconto__c;percent;4200;10;0,2;2024-02-01;medido/);
+  assert.match(ler(`${pasta}/saude-limites.csv`), /org;Armazenamento de dados \(MB\);4500;10000;45/);
+  assert.match(ler(`${pasta}/saude-classes.csv`), /InvoiceService;60;sim;400;20;2;90,9/);
+  assert.equal(JSON.parse(ler(`${pasta}/saude-exportada.json`)).acesso, undefined);
+  assert.ok(!fs.readdirSync(path.join(T, pasta)).some((f) => f.includes('(restrito)')));
+});
+caso('exportar-saude --com-acesso gera arquivos restritos e a exportacao seguinte os remove', () => {
+  const pasta = path.join(T, 'estado', 'export-acesso');
+  rodar('exportar-saude.mjs', `--pasta=${pasta}`, '--com-acesso', '--separador=,');
+  assert.match(ler('estado/export-acesso/saude-acesso-permissoes (restrito).csv'), /ModifyAllData,2,System Administrator,perfil,,2/);
+  assert.ok(JSON.parse(ler('estado/export-acesso/saude-exportada (restrito).json')).acesso);
+  assert.equal(JSON.parse(ler('estado/export-acesso/saude-exportada.json')).acesso, undefined);
+  rodar('exportar-saude.mjs', `--pasta=${pasta}`);
+  assert.ok(!fs.readdirSync(pasta).some((f) => f.includes('(restrito)')));
+});
+caso('exportar-saude recusa pasta versionada e nao segue link simbolico', () => {
+  for (const pasta of [ROOT, path.join(ROOT, 'relatorio'), path.join(ROOT, 'site', 'content'), path.join(T, 'site')]) {
+    const r = rodarRaw('exportar-saude.mjs', `--pasta=${pasta}`);
+    assert.equal(r.status, 1, pasta);
+    assert.match(r.stderr, /poderiam ser versionados/);
+  }
+  assert.ok(!fs.existsSync(path.join(ROOT, 'relatorio')));
+  const fora = fs.mkdtempSync(path.join(os.tmpdir(), 'wsv-export-'));
+  try {
+    rodar('exportar-saude.mjs', `--pasta=${fora}`);
+    assert.ok(fs.existsSync(path.join(fora, 'saude-campos.csv')));
+    if (process.platform === 'win32') return;
+    const alvo = path.join(fora, 'alvo.txt');
+    fs.writeFileSync(alvo, 'intacto');
+    fs.rmSync(path.join(fora, 'saude-campos.csv'));
+    fs.symlinkSync(alvo, path.join(fora, 'saude-campos.csv'));
+    rodar('exportar-saude.mjs', `--pasta=${fora}`);
+    assert.equal(fs.readFileSync(alvo, 'utf8'), 'intacto');
+    assert.equal(fs.statSync(path.join(fora, 'saude-campos.csv')).mode & 0o777, 0o600);
+  } finally {
+    fs.rmSync(fora, { recursive: true, force: true });
+  }
+});
+caso('exportar-saude neutraliza formula, escapa separador e recusa opcao ou medicao ausente', () => {
+  fs.mkdirSync(path.join(T, 'estado-csv'), { recursive: true });
+  fs.writeFileSync(path.join(T, 'config-csv.yml'), 'org: Exemplo\nestado: .teste/estado-csv\n');
+  const semMedicao = rodarComConfig('.teste/config-csv.yml', 'exportar-saude.mjs');
+  assert.equal(semMedicao.status, 1);
+  assert.match(semMedicao.stderr, /npm run saude/);
+  fs.writeFileSync(
+    path.join(T, 'estado-csv', 'saude.json'),
+    JSON.stringify({ org: 'X', geradoEm: '2026-01-15', objetos: { Sumiu__c: { existe: false, erro: 'NOT_FOUND https://org.invalid' }, Falhou__c: { existe: true, erro: 'sem acesso para pessoa@org.invalid' }, Parcial__c: { existe: true, total: 3, campos: { Ativo__c: { tipo: 'boolean', preenchidos: 1, caixa: true } }, erros: { X__c: 'erro em https://org.invalid' } } }, erros: { agendados: [{ nome: '=HYPERLINK("x";1)', tipo: '@cmd', estado: 'a;b', proxima: '-1+1', anterior: '' }, { nome: 'a;=cmd', tipo: 'b,"+x', estado: 'c\n@d', proxima: '', anterior: '' }] } }),
+  );
+  const r = rodarComConfig('.teste/config-csv.yml', 'exportar-saude.mjs');
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(ler('estado-csv/export/saude-jobs-agendados.csv').includes(`"'=HYPERLINK(""x"";1)";'@cmd;"a;b";'-1+1;`));
+  assert.ok(ler('estado-csv/export/saude-jobs-agendados.csv').includes(`"a;'=cmd";"b,""'+x";"c\n'@d";`));
+  const campos = ler('estado-csv/export/saude-campos.csv');
+  assert.match(campos, /Sumiu__c;;;;;;;não existe na org/);
+  assert.match(campos, /Falhou__c;;;;;;;erro na medição/);
+  assert.match(campos, /Parcial__c;Ativo__c;boolean;3;1;33,3;;medido \(marcados\)/);
+  assert.match(campos, /Parcial__c;X__c;;3;;;;erro na contagem/);
+  assert.doesNotMatch(ler('estado-csv/export/saude-exportada.json'), /org\.invalid/);
+  assert.equal(rodarRaw('exportar-saude.mjs', '--separador=|').status, 1);
 });
 
 rodar('publish.mjs');
