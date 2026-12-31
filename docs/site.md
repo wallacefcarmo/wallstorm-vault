@@ -1,6 +1,6 @@
 # Site
 
-Publica o cofre e a pasta `Org/` num site com login. Ele usa o [Quartz](https://quartz.jzhao.xyz) v4.5.2 para gerar o HTML. O nginx serve o site atrás do [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/), com login Microsoft Entra ID. Tudo roda num container só.
+Publica o cofre e a pasta `Org/` num site com login. Ele usa o [Quartz](https://quartz.jzhao.xyz) v4.5.2 para gerar o HTML. O nginx serve o site atrás do [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/), com login Microsoft Entra ID. Tudo roda num container só, e os diagramas (Mermaid) são servidos pelo próprio site, sem CDN.
 
 O tema segue o estilo Lightning com identidade **WallStorm** (Storm Navy / Deep Lightning e Volt Violet, claro e escuro, fonte do sistema). A marca traz uma nuvem carregada com raio elétrico.
 
