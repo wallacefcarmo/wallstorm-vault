@@ -47,6 +47,16 @@ flowchart LR
 - Dar a um agente de IA (Claude Code ou outro) um mapa da org para analisar ideias. Veja [docs/cofre.md](docs/cofre.md).
 - Rodar Health Check e levantar usuários inativos sob demanda direto no portal com login Entra ID.
 
+## Qual caminho usar
+
+| Você quer | O que precisa (além do Git) | Comece por |
+|---|---|---|
+| Experimentar sem org, com dados fictícios | Node.js 22+ | `npm ci` e `npm test` em `sync/` ([Instalação](docs/instalacao.md)) |
+| Documentar a org e ler no Obsidian | Node.js 22+, Salesforce CLI já instalado, Obsidian | [Início rápido](#início-rápido) |
+| Publicar o portal para o time | O item acima, um cofre do time, um repositório privado para o site, hospedagem com Docker e um app no Entra ID | [Site](docs/site.md) |
+| Ações ao vivo no portal (opcional) | O portal e uma credencial somente leitura da org, ou um servidor MCP externo | [Ações ao vivo via MCP](docs/site.md#ações-ao-vivo-via-mcp-opcional) |
+| Só registrar ideias, sem ter o cofre no computador | Claude Code e permissão de escrita no repositório privado do site | [Modo Git](docs/modo-git.md) |
+
 ## Início rápido
 
 **Antes de começar:** o [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli) (`sf`) já precisa estar instalado (confira com `sf --version`). Também são necessários Node.js 22+ e Git.
