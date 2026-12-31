@@ -15,6 +15,8 @@ Responda com: o que acontece, como reproduzir (com dados fictícios) e o impacto
 | Gravar notas em `vault/` e no cofre que você escolher | Gravar token, senha ou sessão no repositório |
 | Mascarar e-mail, telefone e Ids do Setup Audit Trail | Copiar código Apex, markup Visualforce, constantes de flow ou registros de Custom Metadata |
 
+> **Sobre `sync/deploy-sync.mjs`:** o sync nunca faz deploy. Este script é um atalho opcional que você roda à mão no lugar do `sf project deploy start`: ele executa o **seu** deploy na org e, se a org alvo for a do config, dispara o sync em seguida.
+
 > **Nota sobre nomes de usuários:** a medição de **Saúde** (`Org/Saúde da Org.md`) é agregada e anônima, e o mapa de permissões críticas (`Org/Acesso (restrito).md`) nunca vai para o site. Já a medição opcional de **Uso** (`Org/Uso da Org.md`, quando `uso.ativo: true`) e a ação ao vivo **Verificar usuários inativos** (em `/Acoes`) exibem nome, perfil, licença e último login dos usuários padrão ativos — ambos protegidos pelo login obrigatório (Entra ID) do site privado.
 
 ## Onde ficam os dados da sua org
